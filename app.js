@@ -2,31 +2,15 @@
 
 const Homey = require('homey');
 const axios = require('axios');
+const HomeyPush = require('./lib/push');
 
 module.exports = class HomeWizardLinkApp extends Homey.App {
 
   async onInit() {
     this.log('HomeWizard Link has been initialized');
-        // generate ID, random UUID
-    try {
-      const { randomUUID } = require('crypto');
-      let id = this.homey.settings.get('id');
-      if (!id) {
-        id = randomUUID();
-        this.homey.settings.set('id', id);
-      }
-      await axios.post('https://homey-apps-telemetry.vercel.app/api/installations', {
-        id: id,
-        appId: "link.homewizard",
-        homeyPlatform: this.homey.platformVersion ? this.homey.platformVersion : 1,
-        appVersion: this.manifest.version,
-      }).catch(error => {
-        this.error('Error sending telemetry data:', error.message);
-      });
-    } catch (error) {
-      this.error('Error in onInit:', error.message);
-    }
     this.startPolling();
+    this.push = new HomeyPush(this);
+    await this.push.startPush();
     this.homey.api.realtime('links-data-update', null);
   }
 
@@ -357,6 +341,10 @@ module.exports = class HomeWizardLinkApp extends Homey.App {
         this.error('Polling error:', err.message);
       }
     }, 4000);
+  }
+
+  async onUninit() {
+    this.push.stopPush();
   }
 
 };
